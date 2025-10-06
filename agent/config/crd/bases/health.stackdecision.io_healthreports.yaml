@@ -1,0 +1,207 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.14.0
+  creationTimestamp: null
+  name: healthreports.health.stackdecision.io
+spec:
+  group: health.stackdecision.io
+  names:
+    kind: HealthReport
+    listKind: HealthReportList
+    plural: healthreports
+    singular: healthreport
+  scope: Cluster
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        description: HealthReport is the Schema for the healthreports API
+        properties:
+          apiVersion:
+            description: 'APIVersion defines the versioned schema of this representation
+              of an object. Servers should convert recognized schemas to the latest
+              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            type: string
+          kind:
+            description: 'Kind is a string value representing the REST resource this
+              object represents. Servers may infer this from the endpoint the client
+              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: HealthReportSpec defines the desired state of HealthReport
+            properties:
+              alertThresholds:
+                description: AlertThresholds defines when to mark resources as unhealthy
+                properties:
+                  nodeNotReadyThreshold:
+                    description: NodeNotReadyThreshold defines how long a node can be
+                      NotReady before alerting (in minutes)
+                    format: int32
+                    maximum: 60
+                    minimum: 1
+                    type: integer
+                  podRestartThreshold:
+                    description: PodRestartThreshold defines how many pod restarts trigger
+                      an alert
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                  resourceUsageThreshold:
+                    description: ResourceUsageThreshold defines CPU/Memory usage percentage
+                      that triggers alerts
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                required:
+                - nodeNotReadyThreshold
+                - podRestartThreshold
+                - resourceUsageThreshold
+                type: object
+              checkInterval:
+                description: CheckInterval defines how often to perform health checks
+                  (in seconds)
+                format: int32
+                maximum: 3600
+                minimum: 60
+                type: integer
+              healthChecks:
+                description: HealthCheckConfig defines what health checks to perform
+                properties:
+                  checkNodes:
+                    description: CheckNodes enables node health monitoring
+                    type: boolean
+                  checkPods:
+                    description: CheckPods enables pod health monitoring
+                    type: boolean
+                  checkPVCs:
+                    description: CheckPVCs enables persistent volume claim monitoring
+                    type: boolean
+                  checkServices:
+                    description: CheckServices enables service health monitoring
+                    type: boolean
+                required:
+                - checkNodes
+                - checkPods
+                - checkPVCs
+                - checkServices
+                type: object
+              targetNamespace:
+                description: TargetNamespace specifies which namespace to monitor (empty
+                  means all namespaces)
+                type: string
+            required:
+            - alertThresholds
+            - checkInterval
+            - healthChecks
+            type: object
+          status:
+            description: HealthReportStatus defines the observed state of HealthReport
+            properties:
+              healthSummary:
+                description: HealthSummary provides aggregate health metrics
+                properties:
+                  criticalIssues:
+                    format: int32
+                    type: integer
+                  healthyNodes:
+                    format: int32
+                    type: integer
+                  healthyPods:
+                    format: int32
+                    type: integer
+                  totalNodes:
+                    format: int32
+                    type: integer
+                  totalPods:
+                    format: int32
+                    type: integer
+                  unhealthyNodes:
+                    format: int32
+                    type: integer
+                  unhealthyPods:
+                    format: int32
+                    type: integer
+                  warningIssues:
+                    format: int32
+                    type: integer
+                required:
+                - criticalIssues
+                - healthyNodes
+                - healthyPods
+                - totalNodes
+                - totalPods
+                - unhealthyNodes
+                - unhealthyPods
+                - warningIssues
+                type: object
+              issues:
+                description: Issues contains a list of current health issues
+                items:
+                  description: HealthIssue represents a specific health issue
+                  properties:
+                    count:
+                      format: int32
+                      type: integer
+                    firstSeen:
+                      format: date-time
+                      type: string
+                    lastSeen:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                    severity:
+                      enum:
+                      - Warning
+                      - Critical
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - count
+                  - firstSeen
+                  - lastSeen
+                  - message
+                  - name
+                  - severity
+                  - type
+                  type: object
+                type: array
+              lastCheckTime:
+                format: date-time
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+              overallHealth:
+                enum:
+                - Healthy
+                - Warning
+                - Critical
+                type: string
+            required:
+            - healthSummary
+            - overallHealth
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: []
+  storedVersions: []

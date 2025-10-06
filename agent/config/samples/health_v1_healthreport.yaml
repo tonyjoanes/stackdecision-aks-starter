@@ -1,0 +1,24 @@
+apiVersion: health.stackdecision.io/v1
+kind: HealthReport
+metadata:
+  name: cluster-health-report
+  namespace: default
+spec:
+  # Check every 5 minutes
+  checkInterval: 300
+  
+  # Monitor all namespaces (empty means all)
+  targetNamespace: ""
+  
+  # Configure what to check
+  healthChecks:
+    checkPods: true
+    checkNodes: true
+    checkServices: false
+    checkPVCs: false
+  
+  # Alert thresholds
+  alertThresholds:
+    podRestartThreshold: 5
+    nodeNotReadyThreshold: 5
+    resourceUsageThreshold: 80
