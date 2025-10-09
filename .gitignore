@@ -1,0 +1,72 @@
+# Snyk
+.snyk-*
+snyk-*.json
+.dccache
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+vendor/
+bin/
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# Bicep
+*.zip
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# Terraform (if used)
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+*.local
+
+# Build artifacts
+dist/
+build/
+out/
+
+# Node (if used)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Python (if used)
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+.venv/
+
+# Azure
+.azure/
+

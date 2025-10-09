@@ -1,0 +1,32 @@
+# Snyk (https://snyk.io) policy file
+# Learn more at https://docs.snyk.io/snyk-cli/test-for-vulnerabilities/the-.snyk-file
+
+version: v1.25.0
+
+# Ignore specific vulnerabilities
+ignore:
+  # Example: Ignore a specific vulnerability with expiry date
+  # SNYK-GO-SOMEPACKAGE-12345:
+  #   - '*':
+  #       reason: 'False positive - not exploitable in our use case'
+  #       expires: '2025-12-31T00:00:00.000Z'
+  #       created: '2025-10-09T00:00:00.000Z'
+
+# Patch specific vulnerabilities
+patch: {}
+
+# Exclude directories from scanning
+exclude:
+  global:
+    - .git/
+    - node_modules/
+    - vendor/
+    - '**/*_test.go'
+    - '**/testdata/**'
+
+# Language-specific settings
+language-settings:
+  go:
+    # Scan Go modules
+    modules: true
+

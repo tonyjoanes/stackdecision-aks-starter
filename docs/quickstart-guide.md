@@ -113,6 +113,36 @@ kubectl port-forward pod/nginx-test 8080:80
 3. Test `kubectl get nodes` returns 2 nodes
 4. Deploy a test pod to verify functionality
 
+## Security Scanning with Snyk
+
+### Setting Up Snyk
+1. **Create Snyk Account**: Sign up at [snyk.io](https://snyk.io) (free tier available)
+2. **Get API Token**: Navigate to Account Settings → General → API Token
+3. **Add to GitHub Secrets**: 
+   - Go to your repository Settings → Secrets and variables → Actions
+   - Create new secret named `SNYK_TOKEN` with your API token
+4. **Activate Workflow**:
+   ```bash
+   mkdir -p .github/workflows
+   cp pipelines/github-actions/snyk-security.yml .github/workflows/
+   git add .github/workflows/snyk-security.yml
+   git commit -m "Add Snyk security scanning"
+   git push
+   ```
+
+### Local Scanning
+Run security scans before committing:
+```bash
+# Linux/Mac
+chmod +x scripts/snyk-local-scan.sh
+./scripts/snyk-local-scan.sh
+
+# Windows
+.\scripts\snyk-local-scan.ps1
+```
+
+For detailed setup instructions, see [docs/snyk-integration.md](snyk-integration.md).
+
 ## Next Steps
 
 This foundation enables:
@@ -120,6 +150,7 @@ This foundation enables:
 - **CI/CD Pipelines**: Set up GitHub Actions for application deployment
 - **Sample Applications**: Deploy demo apps to validate the setup
 - **Production Environment**: Scale up with larger VMs and additional features
+- **Security Monitoring**: Continuous vulnerability scanning with Snyk
 
 ## Configuration Files
 
