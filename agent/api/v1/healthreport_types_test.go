@@ -84,7 +84,8 @@ func TestHealthReport_DeepCopy(t *testing.T) {
 	// Test DeepCopy
 	copied := original.DeepCopy()
 	if copied == nil {
-		t.Error("DeepCopy returned nil")
+		t.Fatal("DeepCopy returned nil")
+		return // Redundant but makes staticcheck happy
 	}
 
 	if copied.Name != original.Name {
@@ -120,7 +121,8 @@ func TestHealthReportList_DeepCopy(t *testing.T) {
 
 	copied := original.DeepCopy()
 	if copied == nil {
-		t.Error("DeepCopy returned nil")
+		t.Fatal("DeepCopy returned nil")
+		return // Redundant but makes staticcheck happy
 	}
 
 	if len(copied.Items) != len(original.Items) {
