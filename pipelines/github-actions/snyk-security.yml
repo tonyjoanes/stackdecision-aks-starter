@@ -109,16 +109,25 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install Azure CLI
+        run: |
+          curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+
+      - name: Compile Bicep to ARM
+        run: |
+          mkdir -p bicep-compiled
+          find templates/bicep -name "*.bicep" -type f -exec sh -c 'az bicep build --file "$1" --outfile "bicep-compiled/$(basename "$1" .bicep).json"' _ {} \;
+
       - name: Set up Snyk CLI
         run: |
           npm install -g snyk
 
-      - name: Run Snyk to check Bicep files for issues
+      - name: Run Snyk to check ARM templates for issues
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
-          snyk iac test templates/bicep/ --severity-threshold=medium --sarif-file-output=snyk-iac.sarif || true
+          snyk iac test bicep-compiled/ --severity-threshold=medium --sarif-file-output=snyk-iac.sarif || true
 
       - name: Upload Snyk IaC results to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
