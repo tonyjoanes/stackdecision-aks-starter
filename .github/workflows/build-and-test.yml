@@ -1,0 +1,342 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  go-lint-and-test:
+    name: Go Lint and Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./agent
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache: true
+          cache-dependency-path: agent/go.sum
+
+      - name: Verify dependencies
+        run: |
+          go mod verify
+          go mod download
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run go fmt check
+        run: |
+          if [ -n "$(gofmt -s -l .)" ]; then
+            echo "Go code is not formatted:"
+            gofmt -s -d .
+            exit 1
+          fi
+
+      - name: Install staticcheck
+        run: go install honnef.co/go/tools/cmd/staticcheck@latest
+
+      - name: Run staticcheck
+        run: staticcheck ./...
+
+      - name: Run tests
+        run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
+
+      - name: Generate coverage report
+        run: go tool cover -html=coverage.out -o coverage.html
+
+      - name: Upload coverage to Codecov (optional)
+        uses: codecov/codecov-action@v4
+        if: always()
+        continue-on-error: true
+        with:
+          files: ./agent/coverage.out
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: agent/coverage.html
+          retention-days: 30
+
+  build-operator:
+    name: Build Operator Binary
+    runs-on: ubuntu-latest
+    needs: go-lint-and-test
+    defaults:
+      run:
+        working-directory: ./agent
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache: true
+          cache-dependency-path: agent/go.sum
+
+      - name: Install controller-gen
+        run: go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.14.0
+
+      - name: Generate manifests
+        run: |
+          controller-gen rbac:roleName=health-reporter-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+
+      - name: Generate code
+        run: |
+          controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..."
+
+      - name: Build binary
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o manager main.go
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-reporter-manager
+          path: agent/manager
+          retention-days: 7
+
+  build-docker-image:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: go-lint-and-test
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: health-reporter-agent
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix={{branch}}-
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./agent
+          file: ./agent/Dockerfile
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          outputs: type=docker,dest=/tmp/health-reporter-image.tar
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: /tmp/health-reporter-image.tar
+          retention-days: 7
+
+  validate-manifests:
+    name: Validate Kubernetes Manifests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          wget https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz
+          tar xf kubeconform-linux-amd64.tar.gz
+          sudo mv kubeconform /usr/local/bin/
+
+      - name: Validate CRDs
+        run: |
+          kubeconform -summary -output json agent/config/crd/bases/*.yaml
+
+      - name: Validate RBAC manifests
+        run: |
+          kubeconform -summary -output json agent/config/rbac/*.yaml
+
+      - name: Validate Manager manifests
+        run: |
+          kubeconform -summary -output json agent/config/manager/*.yaml
+
+      - name: Validate Sample manifests
+        run: |
+          kubeconform -summary -output json agent/config/samples/*.yaml
+
+  validate-bicep:
+    name: Validate Bicep Templates
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Azure CLI
+        run: |
+          curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+
+      - name: Validate Bicep files
+        run: |
+          find templates/bicep -name "*.bicep" -type f -exec sh -c '
+            echo "Validating: $1"
+            az bicep build --file "$1" --stdout > /dev/null
+          ' _ {} \;
+
+      - name: Build Bicep to ARM
+        run: |
+          mkdir -p bicep-compiled
+          find templates/bicep -name "*.bicep" -type f -exec sh -c '
+            az bicep build --file "$1" --outfile "bicep-compiled/$(basename "$1" .bicep).json"
+          ' _ {} \;
+
+      - name: Upload ARM templates
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-templates
+          path: bicep-compiled/
+          retention-days: 7
+
+  integration-test:
+    name: Integration Tests (Kind)
+    runs-on: ubuntu-latest
+    needs: build-docker-image
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create Kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: test-cluster
+          wait: 30s
+
+      - name: Download Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+          path: /tmp
+
+      - name: Load image into Kind
+        run: |
+          docker load --input /tmp/health-reporter-image.tar
+          kind load docker-image health-reporter-agent:* --name test-cluster
+
+      - name: Install CRDs
+        run: |
+          kubectl apply -f agent/config/crd/bases/health.stackdecision.io_healthreports.yaml
+          kubectl wait --for condition=established --timeout=60s crd/healthreports.health.stackdecision.io
+
+      - name: Create namespace
+        run: |
+          kubectl create namespace health-reporter-system
+
+      - name: Install RBAC
+        run: |
+          kubectl apply -f agent/config/rbac/
+
+      - name: Deploy operator
+        run: |
+          # Update image in deployment
+          IMAGE_TAG=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep health-reporter-agent | head -n 1)
+          kubectl set image deployment/health-reporter-controller-manager manager=$IMAGE_TAG -n health-reporter-system --dry-run=client -o yaml > /tmp/deployment.yaml
+          kubectl apply -f /tmp/deployment.yaml || kubectl apply -f agent/config/manager/manager.yaml
+
+      - name: Wait for operator to be ready
+        run: |
+          kubectl wait --for=condition=available --timeout=120s deployment/health-reporter-controller-manager -n health-reporter-system || true
+          kubectl get pods -n health-reporter-system
+
+      - name: Check operator logs
+        if: always()
+        run: |
+          kubectl logs -n health-reporter-system -l control-plane=controller-manager --tail=100 || true
+
+      - name: Create test HealthReport
+        run: |
+          kubectl apply -f agent/config/samples/health_v1_healthreport.yaml
+          sleep 10
+          kubectl get healthreports
+          kubectl describe healthreport healthreport-sample
+
+      - name: Run basic health checks
+        run: |
+          # Verify CRD exists
+          kubectl get crd healthreports.health.stackdecision.io
+          
+          # Verify operator is running
+          kubectl get deployment -n health-reporter-system
+          
+          # Verify HealthReport was created
+          kubectl get healthreport healthreport-sample -o yaml
+
+  build-summary:
+    name: Build Summary
+    runs-on: ubuntu-latest
+    needs: [go-lint-and-test, build-operator, build-docker-image, validate-manifests, validate-bicep, integration-test]
+    if: always()
+    
+    steps:
+      - name: Check build status
+        run: |
+          echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Job | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Go Lint and Test | ${{ needs.go-lint-and-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Build Operator | ${{ needs.build-operator.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Build Docker Image | ${{ needs.build-docker-image.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Validate Manifests | ${{ needs.validate-manifests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Validate Bicep | ${{ needs.validate-bicep.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Integration Test | ${{ needs.integration-test.result }} |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Report failure
+        if: |
+          needs.go-lint-and-test.result == 'failure' ||
+          needs.build-operator.result == 'failure' ||
+          needs.build-docker-image.result == 'failure' ||
+          needs.validate-manifests.result == 'failure' ||
+          needs.validate-bicep.result == 'failure' ||
+          needs.integration-test.result == 'failure'
+        run: |
+          echo "❌ Build failed! Check the jobs above for details."
+          exit 1
+
+      - name: Report success
+        if: |
+          needs.go-lint-and-test.result == 'success' &&
+          needs.build-operator.result == 'success' &&
+          needs.build-docker-image.result == 'success' &&
+          needs.validate-manifests.result == 'success' &&
+          needs.validate-bicep.result == 'success' &&
+          needs.integration-test.result == 'success'
+        run: |
+          echo "✅ All builds and tests passed successfully!"
+

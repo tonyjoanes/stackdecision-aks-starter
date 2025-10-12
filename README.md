@@ -1,5 +1,6 @@
 # 🚀 StackDecision AKS Starter Kit
 
+[![Build and Test](https://github.com/tonyjoanes/stackdecision-aks-starter/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/tonyjoanes/stackdecision-aks-starter/actions/workflows/build-and-test.yml)
 [![Security Scanning](https://github.com/tonyjoanes/stackdecision-aks-starter/actions/workflows/snyk-security.yml/badge.svg)](https://github.com/tonyjoanes/stackdecision-aks-starter/actions/workflows/snyk-security.yml)
 [![Known Vulnerabilities](https://snyk.io/test/github/tonyjoanes/stackdecision-aks-starter/badge.svg)](https://snyk.io/test/github/tonyjoanes/stackdecision-aks-starter)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
