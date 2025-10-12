@@ -23,17 +23,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up Snyk CLI
+        run: |
+          npm install -g snyk
+
       - name: Run Snyk Code Test
-        uses: snyk/actions/golang@master
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high --sarif-file-output=snyk-code.sarif
-          command: code test
+        run: |
+          snyk code test --sarif-file-output=snyk-code.sarif || true
 
       - name: Upload Snyk Code results to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('snyk-code.sarif') != ''
         with:
           sarif_file: snyk-code.sarif
 
@@ -49,19 +52,23 @@ jobs:
         with:
           go-version-file: agent/go.mod
 
+      - name: Set up Snyk CLI
+        run: |
+          npm install -g snyk
+
       - name: Run Snyk to check for vulnerabilities
-        uses: snyk/actions/golang@master
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=medium --sarif-file-output=snyk-opensource.sarif ./agent
-          command: test
+        run: |
+          cd agent
+          snyk test --severity-threshold=medium --sarif-file-output=snyk-opensource.sarif || true
 
       - name: Upload Snyk Open Source results to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('agent/snyk-opensource.sarif') != ''
         with:
-          sarif_file: snyk-opensource.sarif
+          sarif_file: agent/snyk-opensource.sarif
 
   snyk-container:
     name: Snyk Container Scan
@@ -78,17 +85,20 @@ jobs:
         run: |
           docker build -t health-reporter-agent:${{ github.sha }} .
 
+      - name: Set up Snyk CLI
+        run: |
+          npm install -g snyk
+
       - name: Run Snyk to check Docker image for vulnerabilities
-        uses: snyk/actions/docker@master
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          image: health-reporter-agent:${{ github.sha }}
-          args: --severity-threshold=high --sarif-file-output=snyk-container.sarif
+        run: |
+          snyk container test health-reporter-agent:${{ github.sha }} --severity-threshold=high --sarif-file-output=snyk-container.sarif || true
 
       - name: Upload Snyk Container results to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('snyk-container.sarif') != ''
         with:
           sarif_file: snyk-container.sarif
 
@@ -99,17 +109,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up Snyk CLI
+        run: |
+          npm install -g snyk
+
       - name: Run Snyk to check Bicep files for issues
-        uses: snyk/actions/iac@master
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=medium --sarif-file-output=snyk-iac.sarif
-          file: templates/bicep/
+        run: |
+          snyk iac test templates/bicep/ --severity-threshold=medium --sarif-file-output=snyk-iac.sarif || true
 
       - name: Upload Snyk IaC results to GitHub Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('snyk-iac.sarif') != ''
         with:
           sarif_file: snyk-iac.sarif
 
@@ -126,11 +139,14 @@ jobs:
         with:
           go-version-file: agent/go.mod
 
+      - name: Set up Snyk CLI
+        run: |
+          npm install -g snyk
+
       - name: Run Snyk Monitor
-        uses: snyk/actions/golang@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --project-name=aks-starter-agent ./agent
-          command: monitor
+        run: |
+          cd agent
+          snyk monitor --project-name=aks-starter-agent
 
