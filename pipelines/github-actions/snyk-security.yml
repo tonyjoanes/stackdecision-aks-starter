@@ -32,6 +32,7 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          snyk auth $SNYK_TOKEN
           snyk code test --sarif-file-output=snyk-code.sarif || true
 
       - name: Upload Snyk Code results to GitHub Code Scanning
@@ -61,6 +62,7 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          snyk auth $SNYK_TOKEN
           cd agent
           snyk test --severity-threshold=medium --sarif-file-output=snyk-opensource.sarif || true
 
@@ -94,6 +96,7 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          snyk auth $SNYK_TOKEN
           snyk container test health-reporter-agent:${{ github.sha }} --severity-threshold=high --sarif-file-output=snyk-container.sarif || true
 
       - name: Upload Snyk Container results to GitHub Code Scanning
@@ -118,6 +121,7 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          snyk auth $SNYK_TOKEN
           snyk iac test templates/bicep/ --severity-threshold=medium --sarif-file-output=snyk-iac.sarif || true
 
       - name: Upload Snyk IaC results to GitHub Code Scanning
@@ -147,6 +151,7 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          snyk auth $SNYK_TOKEN
           cd agent
           snyk monitor --project-name=aks-starter-agent
 

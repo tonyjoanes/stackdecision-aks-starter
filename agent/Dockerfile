@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM golang:1.21 as builder
+FROM golang:1.21 AS builder
 
 WORKDIR /workspace
 # Copy the Go Modules manifests
@@ -10,6 +10,12 @@ RUN go mod download
 
 # Copy the go source
 COPY . .
+
+# Install controller-gen for code generation
+RUN go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.14.0
+
+# Generate DeepCopy methods if not present
+RUN controller-gen object:headerFile="hack/boilerplate.go.txt" paths="./..." || true
 
 # Build
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o manager main.go
