@@ -69,7 +69,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         if: always()
         with:
           name: coverage-report
@@ -111,7 +111,7 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o manager main.go
 
       - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: health-reporter-manager
           path: agent/manager
@@ -154,7 +154,7 @@ jobs:
           outputs: type=docker,dest=/tmp/health-reporter-image.tar
 
       - name: Upload Docker image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: docker-image
           path: /tmp/health-reporter-image.tar
@@ -228,7 +228,7 @@ jobs:
           ' _ {} \;
 
       - name: Upload ARM templates
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: arm-templates
           path: bicep-compiled/
